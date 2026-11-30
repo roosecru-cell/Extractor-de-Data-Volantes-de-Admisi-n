@@ -17,7 +17,7 @@ COLS = [
     "Aplica Deducible", "Placas",
     "Nombre", "Teléfono", "E-mail",
     "Fecha", "Descripción de Daños",
-    "Hora",
+    "Hora", "Centro de Reparación",
 ]
 
 MARCAS = (
@@ -36,6 +36,27 @@ def clean(txt):
 def first_match(pattern, text, group=1, flags=re.IGNORECASE):
     m = re.search(pattern, text, flags)
     return clean(m.group(group)) if m else ""
+
+def limpiar_cdr(txt):
+    """Deja solo el nombre del centro de reparación (sin teléfono, clave ni avisos)."""
+    t = clean(txt)
+    t = re.sub(r"\s*-*\s*NO DERIVAR GRUAS?-*\s*(ENVIAR A)?(\s*CLAVE\s*\d+-?)?.*$", "", t, flags=re.IGNORECASE)
+    t = re.sub(r"\s+\(?\d{2}\)?\s?\d{4}\s?\d{4}(\s*ext\.?\s*\d+)?\s*$", "", t, flags=re.IGNORECASE)
+    t = re.sub(r"\s*\d{10}\s*EXT\.?\s*\d+\s*$", "", t, flags=re.IGNORECASE)
+    return t.strip()
+
+def cdr_automoviles(lines):
+    for i, l in enumerate(lines):
+        if "CORPORATE NAME OF THE REPAIR" in l.upper() and i + 1 < len(lines):
+            return limpiar_cdr(lines[i + 1])
+    return ""
+
+def cdr_express(lines):
+    for l in lines:
+        m = re.search(r"PRESENTARSE EN\s+\d+\s+(.+)$", l, re.IGNORECASE)
+        if m:
+            return limpiar_cdr(m.group(1))
+    return ""
 
 def parse_automoviles(text, lines):
     fecha = hora = poliza = ""
@@ -76,7 +97,7 @@ def parse_automoviles(text, lines):
     marca = tipo = modelo = color = ""
     for line in lines:
         m = re.match(
-            rf"^({MARCAS})\s+(.+?)\s+(\d{{4}})\s*$",
+            rf"^({MARCAS})\s+(.+?)\s+(\d{{4}})(?:\s+\d+)?\s*$",
             line.strip(), re.IGNORECASE
         )
         if m:
@@ -152,7 +173,8 @@ def parse_automoviles(text, lines):
             "N° Póliza": poliza, "Nombre": nombre, "Teléfono": tel,
             "E-mail": email, "Vehículo": vehiculo,
             "Modelo (Año)": modelo, "Placas": placas,
-            "Aplica Deducible": aplica_ded, "Descripción de Daños": desc}
+            "Aplica Deducible": aplica_ded, "Descripción de Daños": desc,
+            "Centro de Reparación": cdr_automoviles(lines)}
 
 def parse_express(text, lines):
     fecha = ""
@@ -263,7 +285,8 @@ def parse_express(text, lines):
             "N° Póliza": "", "Nombre": nombre, "Teléfono": tel,
             "E-mail": "", "Vehículo": vehiculo,
             "Modelo (Año)": modelo, "Placas": placas,
-            "Aplica Deducible": aplica_ded, "Descripción de Daños": desc}
+            "Aplica Deducible": aplica_ded, "Descripción de Daños": desc,
+            "Centro de Reparación": cdr_express(lines)}
 
 def extract_from_pdf(uploaded_file):
     with pdfplumber.open(uploaded_file) as pdf:
@@ -291,7 +314,7 @@ def make_excel(rows):
     center = Alignment(horizontal="center", vertical="center", wrap_text=True)
     left   = Alignment(horizontal="left",   vertical="center", wrap_text=True)
 
-    ws.merge_cells("A1:L1")
+    ws.merge_cells("A1:M1")
     tc = ws["A1"]
     tc.value     = "Órdenes de Admisión — Quálitas"
     tc.font      = Font(bold=True, color="FFFFFFFF", name="Arial", size=13)
@@ -313,7 +336,7 @@ def make_excel(rows):
             c.font = Font(name="Arial", size=9)
             c.alignment = left if ci in (7, 9, 11) else center
 
-    for i, w in enumerate([15,16,28,14,14,12,28,16,28,12,50,10], 1):
+    for i, w in enumerate([15,16,28,14,14,12,28,16,28,12,50,10,30], 1):
         ws.column_dimensions[get_column_letter(i)].width = w
 
     buf = io.BytesIO()
