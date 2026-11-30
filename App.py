@@ -239,7 +239,7 @@ def parse_express(text, lines):
             # Formato: "SERIE COLOR PLACAS TRANSMISION"
             # COLOR es 1 palabra, PLACAS es alfanumérico 5-8 chars, TRANSMISION al final
             m = re.search(
-                rf"[A-Z0-9]{{10,}}\s+(?:{COLORES})\s+([A-Z0-9]{{3,10}})\s",
+                rf"[A-Z0-9]{{10,}}\s+(?:{COLORES})\s+([A-Z0-9]{{1,10}})\s",
                 data_line, re.IGNORECASE
             )
             if m:
@@ -268,12 +268,40 @@ def parse_express(text, lines):
             "Aplica Deducible": aplica_ded, "Descripción de Daños": desc,
             "Centro de Reparación": cdr_express(lines)}
 
+def deducible_grafico(page):
+    """Automóviles: el SI/NO es un recuadro negro (gráfico). Se ubica en la fila 'NO SI FIJO % ADM'
+    y se compara su posición horizontal: caja NO (x≈57) o caja SI (x≈95)."""
+    ws = page.extract_words()
+    fila = None
+    for w in ws:
+        if w["text"] == "FIJO":
+            fila = w["top"]
+            break
+    if fila is None:
+        return ""
+    negros = []
+    for c in page.curves:
+        col = c.get("non_stroking_color")
+        if col in ((0.0, 0.0, 0.0), [0.0, 0.0, 0.0], (0,), [0], 0, (0.0,), [0.0]) \
+           and abs(c["top"] - fila) < 12 and c["x0"] < 125:
+            negros.append(c["x0"])
+    if not negros:
+        return ""
+    return "NO" if min(negros) < 75 else "SI"
+
+
 def extract_from_pdf(uploaded_file):
     with pdfplumber.open(uploaded_file) as pdf:
         text = "\n".join(p.extract_text() or "" for p in pdf.pages)
+        grafico = deducible_grafico(pdf.pages[0])
     lines = text.split("\n")
     is_express = bool(re.search(r"AJUSTE\s*EXPRESS", text, re.IGNORECASE))
     data = parse_express(text, lines) if is_express else parse_automoviles(text, lines)
+    if not is_express and grafico:
+        data["Aplica Deducible"] = grafico
+    etiqueta = "ORDEN EXPRESS" if is_express else "ORDEN NORMAL"
+    desc = data.get("Descripción de Daños", "")
+    data["Descripción de Daños"] = f"{etiqueta} - {desc}" if desc else etiqueta
     data["_tipo"] = "Express" if is_express else "Automóviles"
     return data
 
@@ -449,4 +477,3 @@ else:
 **Campos extraídos:**
 `Fecha · Hora · N° Reporte · N° Póliza · Nombre · Teléfono · E-mail · Marca · Tipo · Modelo · Color · Descripción de Daños`
 """)
-
