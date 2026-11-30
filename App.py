@@ -504,3 +504,4 @@ else:
 `N° Reporte · N° Póliza · Vehículo · Modelo · Aplica Deducible · Placas · Nombre · Teléfono · E-mail · Fecha · Descripción de Daños · Centro de Reparación`
 """)
 
+
