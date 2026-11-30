@@ -200,14 +200,8 @@ def parse_express(text, lines):
                 nombre = " ".join(words[:3]) if len(words) > 3 else cand.strip()
             break
 
+    # El volante Express no trae el teléfono del asegurado (el que aparece es el del CDR)
     tel = ""
-    for line in lines:
-        if "CON DIRECCION" in line.upper() or "TELEFONO" in line.upper():
-            mt = re.search(r"(?:TELEFONO|TEL)[^\d]*([\d\s()\-\.ext]+\d)", line, re.IGNORECASE)
-            if mt:
-                digits = re.sub(r"[^\d]", "", mt.group(1))
-                tel = digits[:10]  # máximo 10 dígitos
-                break
 
     tipo = color = ""
     marca, modelo = extraer_vehiculo(lines)
@@ -330,6 +324,49 @@ def make_excel(rows):
     buf.seek(0)
     return buf
 
+def make_html(rows):
+    """Reporte HTML autocontenido (se abre en cualquier navegador, sin internet)."""
+    import html as _h
+    from datetime import datetime
+    th = "".join(f"<th>{_h.escape(c)}</th>" for c in COLS)
+    body = ""
+    for r in rows:
+        tds = ""
+        for c in COLS:
+            v = _h.escape(str(r.get(c, "") or ""))
+            if c == "Aplica Deducible" and v:
+                cls = "si" if v == "SI" else "no"
+                v = f'<span class="chip {cls}">{v}</span>'
+            tds += f"<td>{v}</td>"
+        body += f"<tr>{tds}</tr>"
+    ahora = datetime.now().strftime("%d/%m/%Y %H:%M")
+    return f"""<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Órdenes de Admisión — Quálitas</title>
+<style>
+ body{{font-family:Arial,Helvetica,sans-serif;margin:0;background:#F5FAFA;color:#222}}
+ header{{background:#C00000;color:#fff;padding:16px 24px}}
+ header h1{{margin:0;font-size:20px}} header p{{margin:4px 0 0;font-size:12px;opacity:.9}}
+ .bar{{padding:12px 24px}} input{{padding:8px 12px;width:320px;max-width:100%;border:1px solid #ccc;border-radius:6px}}
+ .wrap{{overflow:auto;padding:0 24px 24px}}
+ table{{border-collapse:collapse;width:100%;font-size:12px;background:#fff}}
+ th{{background:#006B6B;color:#fff;padding:8px;text-align:center;position:sticky;top:0;white-space:nowrap}}
+ td{{border:1px solid #ddd;padding:6px 8px;vertical-align:top}}
+ tr:nth-child(even) td{{background:#E0F4F4}}
+ .chip{{padding:2px 10px;border-radius:10px;font-weight:bold;color:#fff}}
+ .si{{background:#C00000}} .no{{background:#2E7D32}}
+ @media print{{.bar{{display:none}}}}
+</style></head><body>
+<header><h1>Órdenes de Admisión — Quálitas</h1><p>{len(rows)} orden(es) · generado {ahora}</p></header>
+<div class="bar"><input id="q" placeholder="Buscar (reporte, nombre, placas, vehículo…)" oninput="f()"></div>
+<div class="wrap"><table id="t"><thead><tr>{th}</tr></thead><tbody>{body}</tbody></table></div>
+<script>
+function f(){{var q=document.getElementById('q').value.toLowerCase();
+document.querySelectorAll('#t tbody tr').forEach(function(r){{r.style.display=r.innerText.toLowerCase().indexOf(q)>-1?'':'none'}})}}
+</script></body></html>"""
+
+
 # ── UI ────────────────────────────────────────────────────────────────────────
 st.set_page_config(page_title="Admisiones Quálitas", page_icon="🚗", layout="wide")
 st.markdown("""
@@ -385,12 +422,23 @@ if uploaded:
                 st.divider()
 
         excel_buf = make_excel(rows)
-        st.download_button(
-            label="⬇️  Descargar Excel", data=excel_buf,
-            file_name="admisiones_qualitas.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True,
-        )
+        html_data = make_html(rows)
+        b1, b2 = st.columns(2)
+        with b1:
+            st.download_button(
+                label="⬇️  Descargar Excel", data=excel_buf,
+                file_name="admisiones_qualitas.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True,
+            )
+        with b2:
+            st.download_button(
+                label="🌐  Descargar HTML (abrir en navegador)",
+                data=html_data.encode("utf-8"),
+                file_name="admisiones_qualitas.html",
+                mime="text/html",
+                use_container_width=True,
+            )
 else:
     st.info("👆 Sube uno o más PDFs de Quálitas para comenzar.")
     st.markdown("""
@@ -401,3 +449,4 @@ else:
 **Campos extraídos:**
 `Fecha · Hora · N° Reporte · N° Póliza · Nombre · Teléfono · E-mail · Marca · Tipo · Modelo · Color · Descripción de Daños`
 """)
+
