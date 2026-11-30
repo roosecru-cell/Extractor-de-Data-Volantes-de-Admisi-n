@@ -419,7 +419,12 @@ def boton_abrir_html(html_str):
 
 
 # ── UI ────────────────────────────────────────────────────────────────────────
-st.set_page_config(page_title="Admisiones Quálitas", page_icon="🚗", layout="wide")
+import os
+from pathlib import Path
+_LOGO = next((str(Path(__file__).parent / n) for n in ("logo.png", "logo.jpg", "logo.jpeg", "logo.svg")
+              if (Path(__file__).parent / n).exists()), None)
+
+st.set_page_config(page_title="Admisiones Quálitas", page_icon=_LOGO or "🚗", layout="wide")
 st.markdown("""
 <style>
 .main{background-color:#F5FAFA}h1{color:#006B6B}
@@ -427,11 +432,15 @@ st.markdown("""
 .stButton>button:hover{background-color:#004F4F}.block-container{padding-top:2rem}
 </style>""", unsafe_allow_html=True)
 
-c1, c2 = st.columns([1,6])
-with c1: st.markdown("## 🚗")
+c1, c2 = st.columns([1,6], vertical_alignment="center")
+with c1:
+    if _LOGO:
+        st.image(_LOGO, width=180)
+    else:
+        st.markdown("## 🚗")
 with c2:
     st.title("Extractor de Órdenes de Admisión — Quálitas")
-    st.caption("Sube una o más órdenes en PDF (Automóviles o Ajuste Express) y descarga los datos en Excel")
+    st.caption("Sube una o más órdenes en PDF (Automóviles o Ajuste Express) y descarga los datos en Excel o ábrelos en el navegador")
 st.divider()
 
 uploaded = st.file_uploader(
@@ -492,5 +501,6 @@ else:
 - 📄 Orden de Admisión Ajuste Express
 
 **Campos extraídos:**
-`Fecha · Hora · N° Reporte · N° Póliza · Nombre · Teléfono · E-mail · Marca · Tipo · Modelo · Color · Descripción de Daños`
+`N° Reporte · N° Póliza · Vehículo · Modelo · Aplica Deducible · Placas · Nombre · Teléfono · E-mail · Fecha · Descripción de Daños · Centro de Reparación`
 """)
+
