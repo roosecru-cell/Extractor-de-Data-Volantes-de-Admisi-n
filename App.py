@@ -17,7 +17,7 @@ COLS = [
     "Aplica Deducible", "Placas",
     "Nombre", "Teléfono", "E-mail",
     "Fecha", "Descripción de Daños",
-    "Hora", "Centro de Reparación",
+    "Centro de Reparación",
 ]
 
 MARCAS = (
@@ -322,7 +322,7 @@ def make_excel(rows):
     center = Alignment(horizontal="center", vertical="center", wrap_text=True)
     left   = Alignment(horizontal="left",   vertical="center", wrap_text=True)
 
-    ws.merge_cells("A1:M1")
+    ws.merge_cells("A1:L1")
     tc = ws["A1"]
     tc.value     = "Órdenes de Admisión — Quálitas"
     tc.font      = Font(bold=True, color="FFFFFFFF", name="Arial", size=13)
@@ -344,7 +344,7 @@ def make_excel(rows):
             c.font = Font(name="Arial", size=9)
             c.alignment = left if ci in (7, 9, 11) else center
 
-    for i, w in enumerate([15,16,28,14,14,12,28,16,28,12,50,10,30], 1):
+    for i, w in enumerate([15,16,28,14,14,12,28,16,28,12,50,30], 1):
         ws.column_dimensions[get_column_letter(i)].width = w
 
     buf = io.BytesIO()
@@ -393,6 +393,29 @@ def make_html(rows):
 function f(){{var q=document.getElementById('q').value.toLowerCase();
 document.querySelectorAll('#t tbody tr').forEach(function(r){{r.style.display=r.innerText.toLowerCase().indexOf(q)>-1?'':'none'}})}}
 </script></body></html>"""
+
+
+def boton_abrir_html(html_str):
+    """Botón que abre el reporte HTML en una pestaña nueva, sin descargar archivo."""
+    import json
+    import streamlit.components.v1 as components
+    payload = json.dumps(html_str).replace("</", "<\\/")
+    components.html(f"""
+<style>
+ body{{margin:0}}
+ button{{width:100%;height:38px;background:#006B6B;color:#fff;border:0;border-radius:6px;
+        font:600 14px Arial,sans-serif;cursor:pointer}}
+ button:hover{{background:#004F4F}}
+</style>
+<button id="b">🌐  Abrir reporte en nueva pestaña</button>
+<script>
+ const H = {payload};
+ document.getElementById('b').onclick = function() {{
+   const w = window.open('', '_blank');
+   if (!w) {{ alert('El navegador bloqueó la ventana. Permite ventanas emergentes para este sitio.'); return; }}
+   w.document.open(); w.document.write(H); w.document.close();
+ }};
+</script>""", height=42)
 
 
 # ── UI ────────────────────────────────────────────────────────────────────────
@@ -460,13 +483,7 @@ if uploaded:
                 use_container_width=True,
             )
         with b2:
-            st.download_button(
-                label="🌐  Descargar HTML (abrir en navegador)",
-                data=html_data.encode("utf-8"),
-                file_name="admisiones_qualitas.html",
-                mime="text/html",
-                use_container_width=True,
-            )
+            boton_abrir_html(html_data)
 else:
     st.info("👆 Sube uno o más PDFs de Quálitas para comenzar.")
     st.markdown("""
