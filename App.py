@@ -421,8 +421,14 @@ def boton_abrir_html(html_str):
 # ── UI ────────────────────────────────────────────────────────────────────────
 import os
 from pathlib import Path
-_LOGO = next((str(Path(__file__).parent / n) for n in ("logo.png", "logo.jpg", "logo.jpeg", "logo.svg")
-              if (Path(__file__).parent / n).exists()), None)
+def _buscar_logo():
+    """Cualquier imagen en la carpeta de la app cuyo nombre contenga 'logo' (sin importar mayúsculas)."""
+    for p in sorted(Path(__file__).resolve().parent.iterdir()):
+        if p.is_file() and "logo" in p.name.lower() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif"):
+            return str(p)
+    return None
+
+_LOGO = _buscar_logo()
 
 st.set_page_config(page_title="Admisiones Quálitas", page_icon=_LOGO or "🚗", layout="wide")
 st.markdown("""
@@ -503,5 +509,4 @@ else:
 **Campos extraídos:**
 `N° Reporte · N° Póliza · Vehículo · Modelo · Aplica Deducible · Placas · Nombre · Teléfono · E-mail · Fecha · Descripción de Daños · Centro de Reparación`
 """)
-
 
