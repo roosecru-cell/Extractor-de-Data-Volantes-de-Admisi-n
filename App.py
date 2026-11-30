@@ -58,6 +58,19 @@ def cdr_express(lines):
             return limpiar_cdr(m.group(1))
     return ""
 
+def extraer_vehiculo(lines):
+    """Texto marca+tipo y año, tomados de la línea bajo el encabezado MARCA/TIPO/MODELO.
+    No depende de una lista de marcas; tolera kilometraje al final y año pegado al tipo."""
+    for i, l in enumerate(lines):
+        u = l.upper()
+        if "MARCA" in u and "TIPO" in u and "MODELO" in u and i + 1 < len(lines):
+            m = re.match(r"^(.+?)\s*((?:19|20)\d{2})(?:\s+\d+)?\s*$", lines[i + 1].strip())
+            if m:
+                txt = re.sub(r"^(\S+)\s+SI\s+(?=\1\b)", "", clean(m.group(1)), flags=re.IGNORECASE)
+                return txt, m.group(2)
+            return clean(lines[i + 1]), ""
+    return "", ""
+
 def parse_automoviles(text, lines):
     fecha = hora = poliza = ""
     for line in lines:
@@ -94,22 +107,8 @@ def parse_automoviles(text, lines):
                 email = m.group(1)
                 break
 
-    marca = tipo = modelo = color = ""
-    for line in lines:
-        m = re.match(
-            rf"^({MARCAS})\s+(.+?)\s+(\d{{4}})(?:\s+\d+)?\s*$",
-            line.strip(), re.IGNORECASE
-        )
-        if m:
-            marca  = m.group(1).upper()
-            tipo_raw = clean(m.group(2))
-            # Quitar la marca si se repite al inicio del tipo (ej: "SUZUKI SWIFT" -> "SWIFT BOOSTERJET")
-            if tipo_raw.upper().startswith(marca):
-                tipo = tipo_raw[len(marca):].strip()
-            else:
-                tipo = tipo_raw
-            modelo = m.group(3)
-            break
+    tipo = color = ""
+    marca, modelo = extraer_vehiculo(lines)
 
     for line in lines:
         if "COLOR" in line.upper():
@@ -210,21 +209,8 @@ def parse_express(text, lines):
                 tel = digits[:10]  # máximo 10 dígitos
                 break
 
-    marca = tipo = modelo = color = ""
-    for line in lines:
-        m2 = re.match(
-            rf"^({MARCAS})\s+(.+?)\s+(\d{{4}})\s+\d",
-            line.strip(), re.IGNORECASE
-        )
-        if m2:
-            marca  = m2.group(1).upper()
-            tipo_raw = clean(m2.group(2))
-            if tipo_raw.upper().startswith(marca):
-                tipo = tipo_raw[len(marca):].strip()
-            else:
-                tipo = tipo_raw
-            modelo = m2.group(3)
-            break
+    tipo = color = ""
+    marca, modelo = extraer_vehiculo(lines)
 
     for line in lines:
         m3 = re.search(
@@ -415,4 +401,3 @@ else:
 **Campos extraídos:**
 `Fecha · Hora · N° Reporte · N° Póliza · Nombre · Teléfono · E-mail · Marca · Tipo · Modelo · Color · Descripción de Daños`
 """)
-
